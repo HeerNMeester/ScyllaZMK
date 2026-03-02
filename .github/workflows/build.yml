@@ -43,7 +43,8 @@ jobs:
 
       - name: Build ZMK
         run: |
-          west build -s zmk/app -b nice_nano_v2 -- -DZMK_CONFIG=$(pwd)/config -DSHIELD=scylla_right -DZMK_EXTRA_MODULES=$(pwd)/modules/ScyllaZMK
+          # Change -DZMK_EXTRA_MODULES to -DSHIELD_LIST_DIR
+            west build -s zmk/app -b nice_nano_v2 -- -DZMK_CONFIG=$(pwd)/config -DSHIELD=scylla_right -DSHIELD_LIST_DIR=$(pwd)/modules/ScyllaZMK/boards/shields
 
       - name: Archive artifacts
         uses: actions/upload-artifact@v4
