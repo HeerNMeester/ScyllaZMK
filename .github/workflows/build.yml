@@ -1,7 +1,52 @@
-# build.yml
 on: [push, pull_request, workflow_dispatch]
 
 jobs:
   build:
-    # Change @main to @v0.2
-    uses: zmkfirmware/zmk/.github/workflows/build-user-config.yml@v0.2
+    runs-on: ubuntu-latest
+    name: Build ZMK
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cache west modules
+        uses: actions/cache@v4
+        env:
+          cache-name: cache-zephyr-modules
+        with:
+          path: |
+            modules/
+            tools/
+            zephyr/
+            bootloader/
+            zmk/
+          key: ${{ runner.os }}-build-${{ env.cache-name }}-${{ hashFiles('config/west.yml') }}
+          restore-keys: |
+            ${{ runner.os }}-build-${{ env.cache-name }}-
+            ${{ runner.os }}-build-
+
+      - name: Initialize workspace (west init)
+        run: |
+          pip install west
+          west init -l config
+          west update
+          west zephyr-export
+
+      # --- THE FIX STARTS HERE ---
+      - name: Prune Conflicting Boards
+        run: |
+          # Remove the pillbug board from ScyllaZMK to prevent the Duplicate Board Error
+          if [ -d "modules/ScyllaZMK/boards/mechwild/pillbug" ]; then
+            rm -rf modules/ScyllaZMK/boards/mechwild/pillbug
+            echo "Successfully pruned conflicting Pillbug board from ScyllaZMK module."
+          fi
+      # --- THE FIX ENDS HERE ---
+
+      - name: Build ZMK
+        run: |
+          west build -s zmk/app -b nice_nano_v2 -- -DZMK_CONFIG=$(pwd)/config -DSHIELD=scylla_right -DZMK_EXTRA_MODULES=$(pwd)/modules/ScyllaZMK
+
+      - name: Archive artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: build/zephyr/zmk.uf2
